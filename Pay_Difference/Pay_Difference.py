@@ -3,6 +3,7 @@
 #    nuitka-project: --onefile
 # nuitka-project-if: {OS} not in ("Windows", "Linux", "Darwin", "FreeBSD"):
 #    nuitka-project: --standalone
+# nuitka-project: --include-data-files=../data/tax_2026.json=data/tax_2026.json
 
 """
 Program name: Pay Difference Calculator
@@ -24,7 +25,11 @@ from pay_calc import (
     compare_wages,
     monthly_to_weekly,
     project_wage,
+    WEEKS_PER_YEAR,
 )
+from taxes import FILING_STATUSES, PaycheckInputs, estimated_deductions, load_data
+
+FILING_CHOICES = {"s": "single", "m": "mfj", "h": "hoh"}
 
 InputFn = Callable[[str], str]
 
@@ -80,24 +85,82 @@ def ask_percent(prompt: str, input_fn: InputFn = input) -> float:
     return ask_float(prompt, minimum=0.0, maximum=100.0, input_fn=input_fn) / 100
 
 
-def ask_deductions(name: str, input_fn: InputFn = input) -> Deductions:
-    """Collect optional tax and garnishment deductions."""
+def ask_state(prompt: str, input_fn: InputFn = input) -> str:
+    """Ask for a two-letter state code (DC allowed) until it is one the tax data knows."""
+    states = load_data()["states"]
+    while True:
+        code = input_fn(prompt).strip().upper()
+        if code in states:
+            return code
+        print("Please enter a two-letter state code such as TX, CA or DC.")
+
+
+def ask_filing_status(prompt: str, input_fn: InputFn = input) -> str:
+    while True:
+        answer = input_fn(prompt).strip().lower()[:1] or "s"
+        if answer in FILING_CHOICES:
+            return FILING_CHOICES[answer]
+        print("Please answer s (single), m (married filing jointly) or h (head of household).")
+
+
+def ask_tax_estimate(name: str, annual_wages: float, input_fn: InputFn = input) -> Deductions:
+    """Estimate federal, FICA and state taxes from the 2026 tables and return them as flat rates."""
+    state = ask_state("Which state do you work in (two-letter code, e.g. TX)? ", input_fn)
+    status = ask_filing_status(
+        "Filing status: s = single, m = married filing jointly, h = head of household [s]: ", input_fn
+    )
+    k401 = ask_float("Annual pre-tax 401(k) contribution? $ (Enter for 0) ", default=0.0, input_fn=input_fn)
+    hsa = ask_float("Annual HSA contribution? $ (Enter for 0) ", default=0.0, input_fn=input_fn)
+    health = ask_float("Annual pre-tax health premiums? $ (Enter for 0) ", default=0.0, input_fn=input_fn)
+
+    inputs = PaycheckInputs(annual_wages, state, status, k401=k401, hsa=hsa, health=health)
+    deductions = estimated_deductions(inputs)
+    print(
+        f"Estimated on {money(annual_wages)} a year: federal income tax {deductions.federal_rate:.1%}, "
+        f"FICA {deductions.fica_rate:.1%}, state income + payroll tax {deductions.local_rate:.1%} of gross."
+    )
+    print("These are 2026 estimates (standard deduction only, no local taxes); see the README for limits.")
+    return deductions
+
+
+def ask_deductions(
+    name: str, input_fn: InputFn = input, estimate_wages: Optional[float] = None
+) -> Deductions:
+    """Collect tax and garnishment deductions.
+
+    When ``estimate_wages`` (annual gross) is given, first offer to estimate taxes from state and
+    filing status instead of asking for each rate by hand.
+    """
     local_rate = 0.0
     federal_rate = 0.0
     fica_rate = 0.0
+    contributions_weekly = 0.0
     garnishment_weekly = 0.0
 
-    if ask_yn(f"{name}, would you like to input your local/state tax rate?", input_fn):
-        local_rate = ask_percent("What is your local/state tax rate percentage? ", input_fn)
-    if ask_yn(f"{name}, would you like to deduct federal income tax?", input_fn):
-        federal_rate = ask_percent(
-            "What is your federal income tax rate percentage (your effective rate)? ", input_fn
-        )
-    if ask_yn(
-        f"{name}, would you like to deduct FICA (Social Security + Medicare, {FICA_RATE:.2%})?",
-        input_fn,
-    ):
-        fica_rate = FICA_RATE
+    estimated = False
+    if estimate_wages is not None and estimate_wages > 0:
+        if ask_yn(
+            f"{name}, would you like to estimate taxes from your state and filing status?", input_fn
+        ):
+            estimate = ask_tax_estimate(name, estimate_wages, input_fn)
+            local_rate = estimate.local_rate
+            federal_rate = estimate.federal_rate
+            fica_rate = estimate.fica_rate
+            contributions_weekly = estimate.contributions_weekly
+            estimated = True
+
+    if not estimated:
+        if ask_yn(f"{name}, would you like to input your local/state tax rate?", input_fn):
+            local_rate = ask_percent("What is your local/state tax rate percentage? ", input_fn)
+        if ask_yn(f"{name}, would you like to deduct federal income tax?", input_fn):
+            federal_rate = ask_percent(
+                "What is your federal income tax rate percentage (your effective rate)? ", input_fn
+            )
+        if ask_yn(
+            f"{name}, would you like to deduct FICA (Social Security + Medicare, {FICA_RATE:.2%})?",
+            input_fn,
+        ):
+            fica_rate = FICA_RATE
     if ask_yn(
         f"{name}, would you like to include any garnishments? (e.g. child support or alimony)",
         input_fn,
@@ -110,13 +173,14 @@ def ask_deductions(name: str, input_fn: InputFn = input) -> Deductions:
         federal_rate=federal_rate,
         fica_rate=fica_rate,
         garnishment_weekly=garnishment_weekly,
+        contributions_weekly=contributions_weekly,
     )
 
 
 def run_salary(name: str, input_fn: InputFn = input) -> None:
     current = ask_float("How much do you currently make per year? $", input_fn=input_fn)
     new = ask_float("What is the new salary? $", input_fn=input_fn)
-    deductions = ask_deductions(name, input_fn)
+    deductions = ask_deductions(name, input_fn, estimate_wages=new)
 
     result = compare_salaries(current, new, deductions)
     print(f"Your current hourly rate is {money(result.current_hourly)}")
@@ -136,7 +200,9 @@ def run_hourly(name: str, input_fn: InputFn = input) -> None:
         maximum=MAX_HOURS_PER_WEEK,
         input_fn=input_fn,
     )
-    deductions = ask_deductions(name, input_fn)
+    deductions = ask_deductions(
+        name, input_fn, estimate_wages=current_wage * hours * WEEKS_PER_YEAR
+    )
 
     wage = current_wage
     if ask_yn(f"{name}, do you want to input a projected wage?", input_fn):

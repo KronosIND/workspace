@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Pay Difference: 2026 take-home pay by state</title>
+<meta name="description" content="Estimate 2026 take-home pay, compare two jobs, and rank all 50 states plus DC. Runs entirely in your browser.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#results">Skip to results</a>
+<header class="top">
+  <div>
+    <h1>Pay Difference</h1>
+    <p class="sub">2026 take-home pay: federal, FICA, state income tax and state payroll taxes. Everything is calculated in your browser; nothing is sent anywhere.</p>
+  </div>
+  <div class="actions">
+    <button type="button" id="share" class="btn">Copy share link</button>
+    <button type="button" id="export" class="btn">Download CSV</button>
+  </div>
+</header>
+<p id="toast" class="toast" role="status" aria-live="polite"></p>
+<p id="fatal" class="alert" role="alert" hidden></p>
+
+<main>
+  <div class="layout">
+    <form class="card inputs" id="inputs" autocomplete="off" onsubmit="return false">
+      <h2>Your pay</h2>
+      <div class="field">
+        <label for="pay">Paid</label>
+        <select id="pay" data-bind="pay">
+          <option value="salary">Salary (annual)</option>
+          <option value="hourly">Hourly</option>
+        </select>
+      </div>
+      <div class="field" data-if="pay:salary">
+        <label for="salary">Annual salary ($)</label>
+        <input id="salary" data-bind="salary" data-max="100000000" type="text" inputmode="decimal">
+      </div>
+      <div class="field" data-if="pay:hourly">
+        <label for="wage">Hourly wage ($)</label>
+        <input id="wage" data-bind="wage" data-max="100000" type="text" inputmode="decimal">
+      </div>
+      <div class="field two" data-if="pay:hourly">
+        <div>
+          <label for="hours">Regular hours / week</label>
+          <input id="hours" data-bind="hours" data-max="168" type="text" inputmode="decimal">
+        </div>
+        <div>
+          <label for="ot">Overtime hours / week</label>
+          <input id="ot" data-bind="ot" data-max="168" type="text" inputmode="decimal">
+        </div>
+        <small class="hint">Overtime is paid at 1.5×. Annualized over 52 weeks.</small>
+      </div>
+      <div class="field">
+        <label for="state">State where you work</label>
+        <select id="state" data-bind="state"></select>
+      </div>
+      <div class="field">
+        <label for="status">Filing status</label>
+        <select id="status" data-bind="status">
+          <option value="single">Single</option>
+          <option value="mfj">Married filing jointly (one earner)</option>
+          <option value="hoh">Head of household</option>
+        </select>
+        <small class="hint" id="status-note" hidden></small>
+      </div>
+      <div class="field">
+        <label for="freq">Show amounts per</label>
+        <select id="freq" data-bind="freq">
+          <option value="weekly">Week</option>
+          <option value="biweekly">Paycheck (every 2 weeks)</option>
+          <option value="semimonthly">Paycheck (twice a month)</option>
+          <option value="monthly">Month</option>
+          <option value="annual">Year</option>
+        </select>
+      </div>
+
+      <h2>Pre-tax</h2>
+      <div class="field">
+        <label for="k401">401(k) / 403(b) per year ($)</label>
+        <input id="k401" data-bind="k401" data-max="100000000" type="text" inputmode="decimal">
+        <small class="hint" id="k401-hint"></small>
+      </div>
+      <div class="field two">
+        <div>
+          <label for="hsa">HSA per year ($)</label>
+          <input id="hsa" data-bind="hsa" data-max="100000000" type="text" inputmode="decimal">
+        </div>
+        <div>
+          <label for="cover">HSA coverage</label>
+          <select id="cover" data-bind="cover">
+            <option value="self">Self-only</option>
+            <option value="family">Family</option>
+          </select>
+        </div>
+        <small class="hint" id="hsa-hint"></small>
+      </div>
+      <div class="field">
+        <label for="health">Health premiums per year ($)</label>
+        <input id="health" data-bind="health" data-max="100000000" type="text" inputmode="decimal">
+        <small class="hint">Your share, taken before tax.</small>
+      </div>
+
+      <div id="jobb" data-tab-only="compare">
+        <h2>Other job</h2>
+        <div class="field">
+          <label for="bpay">Paid</label>
+          <select id="bpay" data-bind="b.pay">
+            <option value="salary">Salary (annual)</option>
+            <option value="hourly">Hourly</option>
+          </select>
+        </div>
+        <div class="field" data-if="b.pay:salary">
+          <label for="bsalary">Annual salary ($)</label>
+          <input id="bsalary" data-bind="b.salary" data-max="100000000" type="text" inputmode="decimal">
+        </div>
+        <div class="field" data-if="b.pay:hourly">
+          <label for="bwage">Hourly wage ($)</label>
+          <input id="bwage" data-bind="b.wage" data-max="100000" type="text" inputmode="decimal">
+        </div>
+        <div class="field two" data-if="b.pay:hourly">
+          <div>
+            <label for="bhours">Regular hours / week</label>
+            <input id="bhours" data-bind="b.hours" data-max="168" type="text" inputmode="decimal">
+          </div>
+          <div>
+            <label for="bot">Overtime hours / week</label>
+            <input id="bot" data-bind="b.ot" data-max="168" type="text" inputmode="decimal">
+          </div>
+        </div>
+        <div class="field">
+          <label for="bstate">State where you'd work</label>
+          <select id="bstate" data-bind="b.state"></select>
+        </div>
+        <small class="hint">Filing status and pre-tax amounts above apply to both jobs.</small>
+      </div>
+    </form>
+
+    <section class="results" id="results" aria-label="Results">
+      <div class="tabs" role="tablist" aria-label="Views">
+        <button type="button" role="tab" id="tab-paycheck" aria-controls="panel-paycheck" data-tab="paycheck">Paycheck</button>
+        <button type="button" role="tab" id="tab-compare" aria-controls="panel-compare" data-tab="compare">Compare jobs</button>
+        <button type="button" role="tab" id="tab-states" aria-controls="panel-states" data-tab="states">All states</button>
+      </div>
+
+      <div role="tabpanel" id="panel-paycheck" aria-labelledby="tab-paycheck" class="card panel"></div>
+      <div role="tabpanel" id="panel-compare" aria-labelledby="tab-compare" class="card panel" hidden></div>
+      <div role="tabpanel" id="panel-states" aria-labelledby="tab-states" class="card panel" hidden></div>
+
+      <details class="card scope">
+        <summary>What this does not include</summary>
+        <ul>
+          <li>City, county and school-district income taxes (for example NYC, Ohio and Pennsylvania localities, Maryland counties, Indiana and Kentucky local taxes).</li>
+          <li>Dependents and the child tax credit, itemized deductions, other credits, self-employment income, bonuses taxed at a flat supplemental rate, and the 2025 tax-law deductions for tips and overtime.</li>
+          <li>Connecticut and New York high-income "tax benefit recapture", and a few smaller phase-outs (Maine standard deduction, Rhode Island, Minnesota).</li>
+          <li>Head of household: states that publish no separate figures are calculated with their single-filer values and flagged.</li>
+          <li>Only one income earner per household is modeled for married filing jointly.</li>
+        </ul>
+        <p id="vintage"></p>
+        <p>This is an estimate for comparing offers, not tax advice. Check your employer's withholding and a tax professional for decisions that matter.</p>
+      </details>
+    </section>
+  </div>
+</main>
+
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="state.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

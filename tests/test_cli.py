@@ -100,6 +100,100 @@ def test_fica_is_separate_from_federal_income_tax():
     assert d.percent_rate == pytest.approx(0.05 + 0.12 + FICA_RATE)
 
 
+# ------------------------------------------------- tax estimate (state-based)
+
+
+def test_ask_state_retries_until_a_known_code(capsys):
+    assert cli.ask_state("State? ", scripted("", "ZZ", "Texas", " ca ")) == "CA"
+    assert capsys.readouterr().out.count("two-letter state code") == 3
+
+
+def test_ask_state_accepts_dc():
+    assert cli.ask_state("State? ", scripted("dc")) == "DC"
+
+
+@pytest.mark.parametrize("answer,expected", [("", "single"), ("s", "single"), ("M", "mfj"),
+                                             (" married", "mfj"), ("h", "hoh"), ("Head", "hoh")])
+def test_ask_filing_status_accepts_first_letter_and_defaults_to_single(answer, expected):
+    assert cli.ask_filing_status("Status? ", scripted(answer)) == expected
+
+
+def test_ask_filing_status_reprompts_on_garbage(capsys):
+    assert cli.ask_filing_status("Status? ", scripted("x", "7", "m")) == "mfj"
+    assert capsys.readouterr().out.count("Please answer s") == 2
+
+
+def test_estimate_path_skips_manual_rate_questions_and_matches_the_engine():
+    from taxes import PaycheckInputs, compute_paycheck
+
+    prompts = []
+    answers = iter(["y",                  # estimate from state + filing status
+                    "tx", "s", "", "", "",  # TX, single, no 401k/HSA/health
+                    "n"])                 # no garnishment
+
+    def _input(prompt=""):
+        prompts.append(prompt)
+        return next(answers)
+
+    d = cli.ask_deductions("Josh", _input, estimate_wages=100_000)
+    expected = compute_paycheck(PaycheckInputs(100_000, "TX"))
+    assert d.federal_rate == pytest.approx(expected.federal_income_tax / 100_000)
+    assert d.fica_rate == pytest.approx(expected.fica_total / 100_000)
+    assert d.local_rate == 0  # Texas has no state income or payroll tax
+    assert not any("local/state tax rate" in p or "federal income tax" in p for p in prompts)
+
+
+def test_estimate_path_carries_pretax_contributions_into_net_pay():
+    d = cli.ask_deductions("Josh", scripted("y", "CA", "s", "6000", "2000", "1800", "n"),
+                           estimate_wages=95_000)
+    assert d.contributions_weekly * 52 == pytest.approx(6000 + 2000 + 1800)
+    # The flat-rate CLI model is exact at the wage it was estimated for: it must agree with the
+    # detailed engine (and with the web page, which shows $63,091 for this scenario).
+    from taxes import PaycheckInputs, compute_paycheck
+
+    detailed = compute_paycheck(PaycheckInputs(95_000, "CA", k401=6000, hsa=2000, health=1800))
+    assert d.net(95_000, weeks=52) == pytest.approx(detailed.net, abs=0.01)
+    assert detailed.net == pytest.approx(63_090.58, abs=0.01)
+
+
+def test_estimate_path_still_asks_about_garnishments():
+    d = cli.ask_deductions("Josh", scripted("y", "TX", "s", "", "", "", "y", "1300"),
+                           estimate_wages=60_000)
+    assert d.garnishment_weekly == pytest.approx(300)
+
+
+def test_declining_the_estimate_keeps_the_manual_flow():
+    d = cli.ask_deductions("Josh", scripted("n", "n", "y", "12", "n", "n"), estimate_wages=60_000)
+    assert d.federal_rate == pytest.approx(0.12)
+    assert d.contributions_weekly == 0
+
+
+def test_no_estimate_offered_without_a_wage():
+    # estimate_wages=None (or 0) must not add the estimator question.
+    d = cli.ask_deductions("Josh", scripted("n", "n", "n", "n"))
+    assert d.percent_rate == 0
+
+
+def test_salary_flow_with_state_estimate(capsys):
+    cli.main(scripted(
+        "Josh",
+        "y",                    # salaried
+        "52000", "78000",       # current, new
+        "y",                    # estimate taxes
+        "tx", "s", "", "", "",  # state, filing status, no pre-tax
+        "n",                    # no garnishment
+        "n",                    # no another calculation
+    ))
+    out = capsys.readouterr().out
+    assert "Estimated on $78,000.00 a year" in out
+    assert "2026 estimates" in out
+    assert "Your estimated gross pay difference is $26,000.00" in out
+    # Net must be below gross and above what a flat 40% rate would leave.
+    net_line = next(l for l in out.splitlines() if l.startswith("Your estimated annual net pay"))
+    net = float(net_line.split("$")[1].replace(",", ""))
+    assert 78_000 * 0.6 < net < 78_000
+
+
 # --------------------------------------------------------- end-to-end flows
 
 
@@ -108,6 +202,7 @@ def test_salary_flow_end_to_end(capsys):
         "Josh",
         "y",              # salaried
         "52000", "78000",  # current, new
+        "n",              # no tax estimate
         "n", "y", "10", "n", "n",  # no local, federal 10%, no FICA, no garnishment
         "n",              # no another calculation
     ))
@@ -124,7 +219,7 @@ def test_hourly_flow_with_projected_wage_and_overtime(capsys):
         "Josh",
         "n",              # hourly
         "20", "40",       # current wage, hours/week
-        "n", "n", "n", "n",  # no deductions
+        "n", "n", "n", "n", "n",  # no estimate, no deductions
         "y", "25",        # projected wage
         "y", "10",        # overtime hours
         "n",
@@ -140,7 +235,7 @@ def test_hourly_flow_with_projected_wage_and_overtime(capsys):
 
 
 def test_hourly_flow_without_projection_or_overtime(capsys):
-    cli.main(scripted("", "n", "20", "40", "n", "n", "n", "n", "n", "n", "n"))
+    cli.main(scripted("", "n", "20", "40", "n", "n", "n", "n", "n", "n", "n", "n"))
     out = capsys.readouterr().out
     assert "friend, thank you for using my calculator!" in out
     assert "Your projected weekly pay is $800.00 for 40 hours" in out
@@ -150,8 +245,8 @@ def test_hourly_flow_without_projection_or_overtime(capsys):
 def test_flow_can_repeat(capsys):
     cli.main(scripted(
         "Josh",
-        "y", "50000", "60000", "n", "n", "n", "n", "y",   # salary, then another
-        "n", "20", "40", "n", "n", "n", "n", "n", "n", "n",  # hourly, then done
+        "y", "50000", "60000", "n", "n", "n", "n", "n", "y",   # salary, then another
+        "n", "20", "40", "n", "n", "n", "n", "n", "n", "n", "n",  # hourly, then done
     ))
     out = capsys.readouterr().out
     assert out.count("Your estimated annual net pay") == 1
