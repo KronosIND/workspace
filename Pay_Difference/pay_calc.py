@@ -31,13 +31,16 @@ class Deductions:
     """Everything taken out of gross pay.
 
     Rates are fractions (0.0765 means 7.65%). ``garnishment_weekly`` is dollars
-    per week.
+    per week. ``contributions_weekly`` is voluntary pre-tax savings (401(k), HSA,
+    health premiums) in dollars per week; it comes out of take-home pay but, unlike
+    a garnishment, it also lowers taxes (see ``taxes.estimated_deductions``).
     """
 
     local_rate: float = 0.0
     federal_rate: float = 0.0
     fica_rate: float = 0.0
     garnishment_weekly: float = 0.0
+    contributions_weekly: float = 0.0
 
     @property
     def percent_rate(self) -> float:
@@ -46,7 +49,11 @@ class Deductions:
 
     def net(self, gross: float, weeks: float) -> float:
         """Take-home pay for ``gross`` earned over ``weeks`` weeks."""
-        return gross * (1 - self.percent_rate) - self.garnishment_weekly * weeks
+        return (
+            gross * (1 - self.percent_rate)
+            - self.garnishment_weekly * weeks
+            - self.contributions_weekly * weeks
+        )
 
 
 def monthly_to_weekly(monthly_amount: float) -> float:
