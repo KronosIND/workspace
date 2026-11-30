@@ -1,15 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+
+# Nuitka build output
+*.build/
+*.dist/
+*.onefile-build/
 *.bin
-*.build
-*.brython
-*.pyscript
+*.exe
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
 *.old
-*.js
-*.bry
-*.txt
-*.html
-*.map
-*.project
-*.pyc
-*.brython2
 *.bin.icloud
-support scripts/
