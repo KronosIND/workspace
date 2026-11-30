@@ -5,293 +5,188 @@
 #    nuitka-project: --standalone
 
 """
-Program name: Salary Calc
+Program name: Pay Difference Calculator
 Author: JMcDonald
 date: 06/06/23
-note: This program is to calculate Pay, Both Hourly and Salary in USD
+note: Calculates pay, both hourly and salary, in USD and compares a current
+      figure with a new one. All maths lives in pay_calc.py; this file only
+      handles the prompts and the printed report.
 """
 
-def thanks():
-        print(uname +", Thank you for using my calculator!")
-print("Pay Calculator with Difference Calculation By Josh McDonald")
-uname=input("What is your name? ")
-def ask_user():
-        answer = input(uname +", Are you Salary? (y/n) ")
-        try:
-                if answer.lower() == 'y':
-                        return True
-                elif answer.lower() =='n':
-                        return False
-                else:
-                        print(f"Invalid response")
-                        return ask_user()
-        except Exception as error:
-                print(f"Please answer y or n")
-                print(error)
-                return ask_user()
-def update():
-        answerx = input(uname +", Do you want to input a projected wage? (y/n) ")
-        try:
-                if answerx.lower() == 'y':
-                        return True
-                elif answerx.lower() =='n':
-                        return False
-                else:
-                        print(f"Invalid response")
-                        return update()
-        except Exception as error:
-                print(f"Please answer y or n")
-                print(error)
-                return update()
-def calc():
-        answery = input(uname +", Are you interested in finding out how much you could make per week with overtime? (y/n) ")
-        try:
-                if answery.lower() == 'y':
-                        return True
-                elif answery.lower() =='n':
-                        return False
-                else:
-                        print(f"Invalid response")
-                        return calc()
-        except Exception as error:
-                print(f"Please answer y or n")
-                print(error)
-                return calc()
-def ans():
-        answerz = input(uname + ", do you want to perform another calculation? (y/n) ")
-        try:
-                if answerz.lower() == 'y':
-                        return True
-                elif answerz.lower() =='n':
-                        return False
-                else:
-                        print(f"Invalid response")
-                        return ans()
-        except Exception as error:
-                print(f"Please answer y or n")
-                print(error)
-                return ans()
-def currentsal():
-    try:
-        currentsalx=float(input("How much do you currently make per year? $")) #using float for partial hour
-        return currentsalx
-    except ValueError:
-        print("Please enter a valid number")
-        return currentsal()
-def newsal():
-    try:
-        newsalx=float(input("What is the new salary? $"))
-        return newsalx
-    except ValueError:
-        print("Please enter a valid number")
-        return newsal()
-def currentwa():
-    try:
-        currentx=float(input("What is your current wage? $"))
-        return currentx
-    except ValueError:
-        print("Please enter a valid number")
-        return currentwa()
-def worked():
-    try:
-        currentx=float(input("How many hours do you expect to work per week? "))
-        return currentx
-    except ValueError:
-        print("Please enter a valid number")
-        return worked()
-def newwa():
-    try:
-        newx=float(input("What is your projected wage? $"))
-        return newx
-    except ValueError:
-        print("Please enter a valid number")
-        return newwa()
-def hou():
-    try:
-        hoursx=float(input("How many hours do you project work? Up to 40? ")) #using float for partial hour entry
-        return hoursx
-    except ValueError:
-        print("Please enter a valid number")
-        return hou()
-def otx():
-    try:
-        oty=float(input("How many hours do you project to work over 40? "))
-        return oty
-    except ValueError:
-        print("Please enter a valid number")
-        return otx()
-def tax():
-    try:
-        taxr=float(input("What is your local tax rate percentage? "))
-        return (taxr / 100) 
-    except ValueError:
-        print("Please enter a valid number")
-        return tax()
-def taxaskl():
-    taxaskq = input(uname +", Would you like to input your current local tax rate? (y/n) ")
-    try:
-        if taxaskq.lower() == 'y':
-            return tax()
-        elif taxaskq.lower() =='n':
-            return False
-        else:
-            print(f"Invalid response")
-            return taxaskl()
-    except Exception as error:
-            print(f"Please answer y or n")
-            print(error)
-            return taxaskl()
+from __future__ import annotations
 
-def taxaskf():
-    taxaskfq = input(uname +", Would you like to Deduct Federal Taxes? (y/n) ")
-    try:
-        if taxaskfq.lower() == 'y':
-            return taxf()
-        elif taxaskfq.lower() =='n':
-            return False
-        else:
-            print(f"Invalid response")
-            return taxaskf()
-    except Exception as error:
-            print(f"Please answer y or n")
-            print(error)
-            return taxaskf()
-def taxf():
-    try:
-        taxfr=float(input("What is your Federal tax rate percentage?(The average is 7.65%) ") or "7.65")
-        return (taxfr / 100)
-    except ValueError:
-        print("Please enter a valid number")
-        return taxf()
-def garnish():
-    garnishq = input(uname +",Would you like to include any Garnishments? (eg: Child Support or Alimony) (y/n) ")
-    try:
-        if garnishq.lower() == 'y':
-            return tax()
-        elif garnishq.lower() =='n':
-            return False
-        else:
-            print(f"Invalid response")
-            return garnish()
-    except Exception as error:
-            print(f"Please answer y or n")
-            print(error)
-            return garnish()
-def garnishment():
-    try:
-        garnishr=float(input("What is the Monthly amount? "))
-        return (garnishr / 4 )
-    except ValueError:
-        print("Please enter a valid number")
-        return garnishment()
+from typing import Callable, Optional
+
+from pay_calc import (
+    FICA_RATE,
+    Deductions,
+    compare_salaries,
+    compare_wages,
+    monthly_to_weekly,
+    project_wage,
+)
+
+InputFn = Callable[[str], str]
+
+MAX_HOURS_PER_WEEK = 168  # hours in a week
 
 
-while True: #loop start
-    salary=ask_user()
-    if salary==True:
-        #inputs from user
-        currentsalary=currentsal()
-        newsalary=newsal()
-        taxaskr=taxaskl()
-        taxaskfr=taxaskf()
-        garnishrs=garnish()
-        #rate=float(input("What is your hourly rate? "))#using float for partial dollar entry
-        #otRate=rate*1.50
-        grossdifference=(newsalary - currentsalary)
-        weekly=round((newsalary/52),2)
-        weekly=round((newsalary/52),2)
-        weeklydif=round((grossdifference/52),2)
-        biweekly=round((newsalary/26),2)
-        biweekly=round((newsalary/26),2)
-        biweeklydiff=round((grossdifference/26),2)
-        difference=((newsalary / 2080)-(currentsalary / 2080)) #calculations
-        differencerounded=(round(difference,2))
-        def sal_print():
-                print(f"Your Current Hourly rate is$",round((currentsalary / 2080),2))
-                print(f"Your Hourly pay difference is $",differencerounded) #output to user
-                print(f"Your Estimated Weekly Pay Difference is $",weeklydif)
-                print(f"Your Estimated Weekly Pay is $",weekly)
-                print(f"Your Estimated Bi-Weekly Pay Difference is $",biweeklydiff)
-                print(f"Your Estimated Bi Weekly Pay is $",biweekly)
-                print(f"Your Estimated Gross pay Difference is $",grossdifference)
-                print(f"Your Estimated Net Pay is $",(newsalary*(1 - (taxaskr + taxaskfr)) - garnishrs * 52))
-        sal_print()
-        ansy=ans()
-        if(ansy==True): #check answer for continuation or exit      
-                continue
+def money(amount: float) -> str:
+    return f"${amount:,.2f}"
+
+
+def ask_yn(prompt: str, input_fn: InputFn = input) -> bool:
+    """Ask a yes/no question until the user answers y or n."""
+    while True:
+        answer = input_fn(f"{prompt} (y/n) ").strip().lower()
+        if answer in ("y", "yes"):
+            return True
+        if answer in ("n", "no"):
+            return False
+        print("Please answer y or n.")
+
+
+def ask_float(
+    prompt: str,
+    minimum: Optional[float] = 0.0,
+    maximum: Optional[float] = None,
+    default: Optional[float] = None,
+    input_fn: InputFn = input,
+) -> float:
+    """Ask for a number until the answer parses and is within range.
+
+    A blank answer returns ``default`` when one is given.
+    """
+    while True:
+        raw = input_fn(prompt).strip().replace(",", "").lstrip("$")
+        if raw == "" and default is not None:
+            return default
+        try:
+            value = float(raw)
+        except ValueError:
+            print("Please enter a valid number.")
+            continue
+        if minimum is not None and value < minimum:
+            print(f"Please enter a number that is at least {minimum:g}.")
+            continue
+        if maximum is not None and value > maximum:
+            print(f"Please enter a number that is at most {maximum:g}.")
+            continue
+        return value
+
+
+def ask_percent(prompt: str, input_fn: InputFn = input) -> float:
+    """Ask for a percentage (0-100) and return it as a fraction."""
+    return ask_float(prompt, minimum=0.0, maximum=100.0, input_fn=input_fn) / 100
+
+
+def ask_deductions(name: str, input_fn: InputFn = input) -> Deductions:
+    """Collect optional tax and garnishment deductions."""
+    local_rate = 0.0
+    federal_rate = 0.0
+    fica_rate = 0.0
+    garnishment_weekly = 0.0
+
+    if ask_yn(f"{name}, would you like to input your local/state tax rate?", input_fn):
+        local_rate = ask_percent("What is your local/state tax rate percentage? ", input_fn)
+    if ask_yn(f"{name}, would you like to deduct federal income tax?", input_fn):
+        federal_rate = ask_percent(
+            "What is your federal income tax rate percentage (your effective rate)? ", input_fn
+        )
+    if ask_yn(
+        f"{name}, would you like to deduct FICA (Social Security + Medicare, {FICA_RATE:.2%})?",
+        input_fn,
+    ):
+        fica_rate = FICA_RATE
+    if ask_yn(
+        f"{name}, would you like to include any garnishments? (e.g. child support or alimony)",
+        input_fn,
+    ):
+        monthly = ask_float("What is the monthly garnishment amount? $", input_fn=input_fn)
+        garnishment_weekly = monthly_to_weekly(monthly)
+
+    return Deductions(
+        local_rate=local_rate,
+        federal_rate=federal_rate,
+        fica_rate=fica_rate,
+        garnishment_weekly=garnishment_weekly,
+    )
+
+
+def run_salary(name: str, input_fn: InputFn = input) -> None:
+    current = ask_float("How much do you currently make per year? $", input_fn=input_fn)
+    new = ask_float("What is the new salary? $", input_fn=input_fn)
+    deductions = ask_deductions(name, input_fn)
+
+    result = compare_salaries(current, new, deductions)
+    print(f"Your current hourly rate is {money(result.current_hourly)}")
+    print(f"Your hourly pay difference is {money(result.hourly_difference)}")
+    print(f"Your estimated weekly pay difference is {money(result.weekly_difference)}")
+    print(f"Your estimated weekly pay is {money(result.weekly_pay)}")
+    print(f"Your estimated bi-weekly pay difference is {money(result.biweekly_difference)}")
+    print(f"Your estimated bi-weekly pay is {money(result.biweekly_pay)}")
+    print(f"Your estimated gross pay difference is {money(result.gross_difference)}")
+    print(f"Your estimated annual net pay is {money(result.net_annual_pay)}")
+
+
+def run_hourly(name: str, input_fn: InputFn = input) -> None:
+    current_wage = ask_float("What is your current wage? $", input_fn=input_fn)
+    hours = ask_float(
+        "How many hours do you expect to work per week? ",
+        maximum=MAX_HOURS_PER_WEEK,
+        input_fn=input_fn,
+    )
+    deductions = ask_deductions(name, input_fn)
+
+    wage = current_wage
+    if ask_yn(f"{name}, do you want to input a projected wage?", input_fn):
+        wage = ask_float("What is your projected wage? $", input_fn=input_fn)
+        comparison = compare_wages(current_wage, wage, hours)
+        print(f"Your pay difference is {money(comparison.wage_difference)} per hour")
+        print(f"Your new bi-weekly income is {money(comparison.new_biweekly_income)}")
+        print(f"Your new gross annual income is {money(comparison.new_annual_gross)}")
+
+    overtime = 0.0
+    if ask_yn(
+        f"{name}, are you interested in finding out how much you could make per week "
+        "with overtime?",
+        input_fn,
+    ):
+        overtime = ask_float(
+            "How many hours do you project to work over 40? ",
+            maximum=MAX_HOURS_PER_WEEK,
+            input_fn=input_fn,
+        )
+
+    projection = project_wage(wage, hours, overtime, deductions)
+    print(
+        f"Your projected weekly pay is {money(projection.weekly_gross)} "
+        f"for {projection.total_hours:g} hours"
+    )
+    print(f"Your projected bi-weekly gross is {money(projection.biweekly_gross)}")
+    print(f"Your projected bi-weekly net is {money(projection.biweekly_net)}")
+    print(
+        f"Your projected annual gross is {money(projection.annual_gross)} "
+        "(based on working all 52 weeks)"
+    )
+    print(f"Your projected annual net is {money(projection.annual_net)}")
+
+
+def main(input_fn: InputFn = input) -> None:
+    print("Pay Calculator with Difference Calculation By Josh McDonald")
+    name = input_fn("What is your name? ").strip() or "friend"
+    while True:
+        if ask_yn(f"{name}, are you salaried?", input_fn):
+            run_salary(name, input_fn)
         else:
-                thanks()
-                break   
-    else:
-                #input from user
-                currentwage=currentwa()
-                houworked=worked()
-                taxaskr=taxaskl()
-                taxaskfr=taxaskf()
-                garnishrs=garnish()
-                updatex=update()
-                if updatex == True:
-                        newwage=newwa()
-                        #calculations
-                        grosswage=(((newwage * houworked) * 52) - ((currentwage * houworked) * 52))
-                        grosswage=(((newwage * houworked) * 52) - ((currentwage * houworked) * 52))
-                        wagediff=(newwage - currentwage)
-                        wagediffround=(round(wagediff,2))
-                        groround=(newwage * 2080)
-                        biweround=(newwage * 80)
-                        groround=(newwage * 2080)
-                        biweround=(newwage * 80)
-                        #output to user
-                        def sal_print():
-                                print("Your pay difference is $",wagediffround)
-                                print("Your new Bi-Weekly Income is $",(round(biweround,2)))
-                                print("Your new Gross Annual Income is $",(round(groround,2)))
-                        calcx=calc()
-                        if calcx == True:
-                                hours=houworked
-                                ot=otx()
-                                otRate=newwage*1.5
-                                pay=round(((newwage * hours)+(ot * otRate)),2) #calculations
-                                binet=((pay * 2)*(1 - (taxaskr + taxaskfr)-(garnishrs * 2)))
-                                netan=((pay * 52) * (1 - (taxaskr + taxaskfr)-(garnishrs * 52)))
-                                def sal_print():                                
-                                        print("Your projected pay is $",pay,"for",hours+ot,"hours") #output to user
-                                        print("Your projected Bi-Weekly pay is $",(pay * 2))
-                                        print("Your projected Bi-Weekly Net is $",(round(binet,2)))
-                                        print("Your projected Annual Gross is $",(pay * 52), "based off of working all 52 weeks")
-                                        print("Your projected Annual Net is $",(round(netan,2)))
-                        else:()
-                else:
-                        anround=(((currentwage * houworked)*52) * (1 - (taxaskr + taxaskfr)) - (garnishrs * 52))
-                        bipayround=((currentwage * houworked)*2)
-                        netround=(bipayround *(1 - (taxaskr + taxaskfr))- (garnishrs *2))
-                        angro= ((currentwage * houworked)* 52)
-                        def sal_print(): 
-                                print("Your projected pay is $",(currentwage * houworked),"for",houworked,"hours") #output to user
-                                print("Your Estimated Bi-Weekly pay is $",(round(bipayround,2)))
-                                print("Your projected Bi-Weekly Net is $",(round(netround,2)))
-                                print("Your Estimated Annual Gross is $",(round(angro,2)))   
-                                print("Your Estimated Annual Net is $",(round(anround,2)))
-                        calcx=calc()
-                        if calcx == True:
-                                hours=houworked
-                                ot=otx()
-                                otRate=currentwage*1.5
-                                pay=((currentwage * hours)+(ot * otRate)) #calculations
-                                netan=((pay * 52) * (1 - (taxaskr + taxaskfr))-(garnishrs * 52))
-                                binet=((pay * 2) * (1 - (taxaskr + taxaskfr))- (garnishrs *2))
-                                def sal_print():                              
-                                        print("Your projected pay is $",pay, "for",hours+ot, "hours") #output to user
-                                        print("Your projected Bi-Weekly pay is $",(pay * 2))
-                                        print("Your projected Bi-Weekly Net is $",(round(binet,2)))
-                                        print("Your projected Annual Gross is $",(pay * 52), "based off of working all 52 weeks")
-                                        print("Your projected Annual Net is $",(round(netan,2)))
-                        else:()
-                # sal_printed=sal_print()
-                sal_print()
-                ansx=ans()
-                if ansx == True: #check answer for continuation or exit
-                        continue
-                else:
-                        thanks()
-                        break
+            run_hourly(name, input_fn)
+        if not ask_yn(f"{name}, do you want to perform another calculation?", input_fn):
+            print(f"{name}, thank you for using my calculator!")
+            return
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (EOFError, KeyboardInterrupt):
+        print("\nGoodbye!")
